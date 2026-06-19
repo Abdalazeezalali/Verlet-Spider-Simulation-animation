@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verlet Spider Web Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      background-color: #0d0e12;
+    }
+    .code-font {
+      font-family: 'Fira Code', monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #2d3139;
+      height: 6px;
+      border-radius: 3px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ff5252;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #ff7979;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen flex flex-col md:flex-row text-slate-300 select-none">
+
+  <div class="w-full md:w-[420px] h-2/5 md:h-full bg-[#181a1f] border-b md:border-b-0 md:border-r border-[#2c313c] flex flex-col z-10 shadow-2xl">
+    <div class="px-5 py-4 border-b border-[#2c313c] flex items-center justify-between bg-[#1e222b]">
+      <div class="flex items-center space-x-2">
+        <div class="w-3 h-3 rounded-full bg-[#ff5f56]"></div>
+        <div class="w-3 h-3 rounded-full bg-[#ffbd2e]"></div>
+        <div class="w-3 h-3 rounded-full bg-[#27c93f]"></div>
+      </div>
+      <span class="text-xs code-font text-slate-500">spider_config.js</span>
+    </div>
+
+    <div class="flex-1 p-6 overflow-y-auto code-font text-[13px] leading-relaxed bg-[#14161a]">
+      <div class="text-[#abb2bf] mb-4">
+        <span class="text-[#c678dd]">const</span> <span class="text-[#e06c75]">SpiderSimulation</span> = {
+      </div>
+
+      <div class="pl-6 space-y-4 text-[#abb2bf]">
+        <div class="flex flex-col">
+          <div>
+            <span class="text-[#d19a66]">legStiffness</span>: 
+            <span class="text-[#98c379]" id="val-legStiffness">0.99</span>,
+          </div>
+          <input type="range" id="input-legStiffness" min="0.5" max="1.0" step="0.01" value="0.99" class="mt-2 w-full">
+        </div>
+
+        <div class="flex flex-col">
+          <div>
+            <span class="text-[#d19a66]">webTension</span>: 
+            <span class="text-[#98c379]" id="val-webTension">0.45</span>,
+          </div>
+          <input type="range" id="input-webTension" min="0.1" max="0.9" step="0.05" value="0.45" class="mt-2 w-full">
+        </div>
+
+        <div class="flex flex-col">
+          <div>
+            <span class="text-[#d19a66]">spiderSpeed</span>: 
+            <span class="text-[#98c379]" id="val-spiderSpeed">1.2</span>,
+          </div>
+          <input type="range" id="input-spiderSpeed" min="0.2" max="3.0" step="0.1" value="1.2" class="mt-2 w-full">
+        </div>
+
+        <div class="flex flex-col">
+          <div>
+            <span class="text-[#d19a66]">gravity</span>: 
+            <span class="text-[#98c379]" id="val-gravity">0.15</span>,
+          </div>
+          <input type="range" id="input-gravity" min="0.0" max="1.0" step="0.05" value="0.15" class="mt-2 w-full">
+        </div>
+
+        <div class="flex flex-col">
+          <div>
+            <span class="text-[#d19a66]">stepThreshold</span>: 
+            <span class="text-[#98c379]" id="val-stepThreshold">55</span>px,
+          </div>
+          <input type="range" id="input-stepThreshold" min="30" max="90" step="5" value="55" class="mt-2 w-full">
+        </div>
+
+        <div class="flex flex-col">
+          <div>
+            <span class="text-[#d19a66]">windIntensity</span>: 
+            <span class="text-[#98c379]" id="val-wind">0.2</span>,
+          </div>
+          <input type="range" id="input-wind" min="0.0" max="1.0" step="0.05" value="0.2" class="mt-2 w-full">
+        </div>
+      </div>
+
+      <div class="text-[#abb2bf] mt-4">
+        };
+      </div>
+
+      <div class="mt-8 border-t border-[#2c313c] pt-6 space-y-3">
+        <button id="btn-spawn-fly" class="w-full py-2.5 px-4 bg-[#2c313c] hover:bg-[#3e4451] active:bg-[#4b5263] text-white rounded transition duration-200 flex items-center justify-center space-x-2 font-sans font-semibold text-xs">
+          <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 11-2 0 1 1 0 012 0zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.31.208-.637.49-.83C13.435 12.518 14 11.232 14 10a4 4 0 00-8 0c0 1.232.565 2.518 1.51 3.17.282.193.475.52.49.83h4z"></path>
+          </svg>
+          <span>SPAWN PREY (FLY)</span>
+        </button>
+
+        <button id="btn-reset-web" class="w-full py-2.5 px-4 bg-red-950/40 hover:bg-red-900/40 text-red-400 border border-red-900/50 rounded transition duration-200 flex items-center justify-center space-x-2 font-sans font-semibold text-xs">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.213 15M13 5V9h4M12 12V3"></path>
+          </svg>
+          <span>RESET WEB TENSION</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="px-6 py-4 bg-[#111317] border-t border-[#2c313c] flex justify-between items-center text-[11px] text-slate-500">
+      <span>UTF-8</span>
+      <span>HTML / CSS / JS</span>
+    </div>
+  </div>
+
+  <div class="flex-1 h-3/5 md:h-full relative bg-[#090a0d] cursor-crosshair">
+    <canvas id="canvas" class="absolute inset-0 w-full h-full"></canvas>
+    
+    <div class="absolute top-4 right-4 pointer-events-none flex flex-col items-end space-y-1">
+      <div class="text-[10px] font-semibold tracking-widest text-slate-500 uppercase">Interactive Canvas</div>
+      <div class="text-xs text-slate-400 bg-slate-900/80 px-2 py-1 rounded backdrop-blur border border-slate-800" id="tip-box">
+        Move mouse to guide spider. Click to trigger vibration.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const config = {
+      legStiffness: 0.99,
+      webTension: 0.45,
+      spiderSpeed: 1.2,
+      gravity: 0.15,
+      stepThreshold: 55,
+      windIntensity: 0.2
+    };
+
+    const inputs = {
+      legStiffness: document.getElementById('input-legStiffness'),
+      webTension: document.getElementById('input-webTension'),
+      spiderSpeed: document.getElementById('input-spiderSpeed'),
+      gravity: document.getElementById('input-gravity'),
+      stepThreshold: document.getElementById('input-stepThreshold'),
+      wind: document.getElementById('input-wind')
+    };
+
+    const valueDisplays = {
+      legStiffness: document.getElementById('val-legStiffness'),
+      webTension: document.getElementById('val-webTension'),
+      spiderSpeed: document.getElementById('val-spiderSpeed'),
+      gravity: document.getElementById('val-gravity'),
+      stepThreshold: document.getElementById('val-stepThreshold'),
+      wind: document.getElementById('val-wind')
+    };
+
+    function updateConfig() {
+      config.legStiffness = parseFloat(inputs.legStiffness.value);
+      config.webTension = parseFloat(inputs.webTension.value);
+      config.spiderSpeed = parseFloat(inputs.spiderSpeed.value);
+      config.gravity = parseFloat(inputs.gravity.value);
+      config.stepThreshold = parseFloat(inputs.stepThreshold.value);
+      config.windIntensity = parseFloat(inputs.wind.value);
+
+      valueDisplays.legStiffness.textContent = config.legStiffness.toFixed(2);
+      valueDisplays.webTension.textContent = config.webTension.toFixed(2);
+      valueDisplays.spiderSpeed.textContent = config.spiderSpeed.toFixed(1);
+      valueDisplays.gravity.textContent = config.gravity.toFixed(2);
+      valueDisplays.stepThreshold.textContent = config.stepThreshold;
+      valueDisplays.wind.textContent = config.windIntensity.toFixed(2);
+    }
+
+    Object.values(inputs).forEach(input => input.addEventListener('input', updateConfig));
+
+    let width = canvas.width = canvas.offsetWidth;
+    let height = canvas.height = canvas.offsetHeight;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = canvas.offsetWidth;
+      height = canvas.height = canvas.offsetHeight;
+      initWeb();
+    });
+
+    const mouse = { x: width / 2, y: height / 2, tx: width / 2, ty: height / 2, active: false };
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.tx = e.clientX - rect.left;
+      mouse.ty = e.clientY - rect.top;
+      mouse.active = true;
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      mouse.active = false;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      createVibration(clickX, clickY, 15);
+    });
+
+    let webParticles = [];
+    let webSprings = [];
+    let webGrid = [];
+    const numSpokes = 16;
+    const numRings = 9;
+
+    class WebParticle {
+      constructor(x, y, isPinned = false) {
+        this.x = x;
+        this.y = y;
+        this.px = x;
+        this.py = y;
+        this.ox = x;
+        this.oy = y;
+        this.isPinned = isPinned;
+      }
+      update() {
+        if (this.isPinned) return;
+        let vx = (this.x - this.px) * 0.85;
+        let vy = (this.y - this.py) * 0.85;
+        this.px = this.x;
+        this.py = this.y;
+        this.x += vx;
+        this.y += vy + config.gravity * 0.1;
+
+        let backForce = 0.01;
+        this.x += (this.ox - this.x) * backForce;
+        this.y += (this.oy - this.y) * backForce;
+      }
+    }
+
+    class WebSpring {
+      constructor(p1, p2, stiffness = 0.3, sag = 1.0) {
+        this.p1 = p1;
+        this.p2 = p2;
+        this.stiffness = stiffness;
+        let dx = p1.x - p2.x;
+        let dy = p1.y - p2.y;
+        this.targetLength = Math.sqrt(dx * dx + dy * dy) * sag;
+      }
+      solve() {
+        let dx = this.p2.x - this.p1.x;
+        let dy = this.p2.y - this.p1.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist === 0) return;
+        let diff = this.targetLength - dist;
+        let force = (diff / dist) * this.stiffness * config.webTension;
+        let ox = dx * force;
+        let oy = dy * force;
+
+        if (!this.p1.isPinned) {
+          this.p1.x -= ox;
+          this.p1.y -= oy;
+        }
+        if (!this.p2.isPinned) {
+          this.p2.x += ox;
+          this.p2.y += oy;
+        }
+      }
+    }
+
+    function initWeb() {
+      webParticles = [];
+      webSprings = [];
+      webGrid = [];
+
+      let cx = width / 2;
+      let cy = height / 2;
+      let maxRadius = Math.max(width, height) * 0.7;
+
+      let centerNode = new WebParticle(cx, cy, false);
+      webParticles.push(centerNode);
+
+      for (let r = 1; r <= numRings; r++) {
+        webGrid[r] = [];
+        let radius = (r / numRings) * maxRadius;
+        let isPinned = (r === numRings);
+
+        for (let s = 0; s < numSpokes; s++) {
+          let angle = (s / numSpokes) * Math.PI * 2;
+          let px = cx + Math.cos(angle) * radius;
+          let py = cy + Math.sin(angle) * radius;
+
+          if (isPinned) {
+            let borderAngle = angle;
+            let bx = cx + Math.cos(borderAngle) * maxRadius;
+            let by = cy + Math.sin(borderAngle) * maxRadius;
+            let node = new WebParticle(bx, by, true);
+            webGrid[r][s] = node;
+            webParticles.push(node);
+          } else {
+            let node = new WebParticle(px, py, false);
+            webGrid[r][s] = node;
+            webParticles.push(node);
+          }
+        }
+      }
+
+      for (let s = 0; s < numSpokes; s++) {
+        webSprings.push(new WebSpring(centerNode, webGrid[1][s], 0.4));
+      }
+
+      for (let r = 2; r <= numRings; r++) {
+        for (let s = 0; s < numSpokes; s++) {
+          webSprings.push(new WebSpring(webGrid[r - 1][s], webGrid[r][s], 0.4));
+        }
+      }
+
+      for (let r = 1; r < numRings; r++) {
+        for (let s = 0; s < numSpokes; s++) {
+          let nextS = (s + 1) % numSpokes;
+          webSprings.push(new WebSpring(webGrid[r][s], webGrid[r][nextS], 0.25, 1.08));
+        }
+      }
+    }
+
+    function createVibration(x, y, force) {
+      webParticles.forEach(p => {
+        let dx = p.x - x;
+        let dy = p.y - y;
+        let d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 300) {
+          let intensity = (1 - d / 300) * force;
+          p.x += (Math.random() - 0.5) * intensity;
+          p.y += (Math.random() - 0.5) * intensity;
+        }
+      });
+    }
+
+    class Leg {
+      constructor(side, index, bodyRef) {
+        this.side = side;
+        this.index = index;
+        this.body = bodyRef;
+
+        this.hipOffsetAngle = (side === 'left' ? -1 : 1) * (0.3 + index * 0.35);
+        this.hipOffsetDist = 12;
+
+        this.idealAngle = (side === 'left' ? -1 : 1) * (0.4 + index * 0.38);
+        this.idealDist = 65 + index * 4;
+
+        this.foot = { x: 0, y: 0 };
+        this.knee = { x: 0, y: 0, px: 0, py: 0 };
+
+        this.anchorNode = null;
+        this.isStepping = false;
+        this.stepProgress = 0;
+        this.stepStart = { x: 0, y: 0 };
+        this.stepTargetNode = null;
+
+        this.femurLength = 26 + index * 2;
+        this.tibiaLength = 32 + index * 2;
+      }
+
+      initPosition() {
+        let hip = this.getHipPos();
+        let angle = this.body.angle + this.idealAngle;
+        let targetX = this.body.x + Math.cos(angle) * this.idealDist;
+        let targetY = this.body.y + Math.sin(angle) * this.idealDist;
+
+        this.anchorNode = findClosestWebNode(targetX, targetY);
+        this.foot.x = this.anchorNode.x;
+        this.foot.y = this.anchorNode.y;
+
+        this.knee.x = (hip.x + this.foot.x) / 2;
+        this.knee.y = (hip.y + this.foot.y) / 2 - 20;
+        this.knee.px = this.knee.x;
+        this.knee.py = this.knee.y;
+      }
+
+      getHipPos() {
+        let angle = this.body.angle + this.hipOffsetAngle;
+        return {
+          x: this.body.x + Math.cos(angle) * this.hipOffsetDist,
+          y: this.body.y + Math.sin(angle) * this.hipOffsetDist
+        };
+      }
+
+      update(activeSteppingCount) {
+        let hip = this.getHipPos();
+        let targetAngle = this.body.angle + this.idealAngle;
+        let idealX = this.body.x + Math.cos(targetAngle) * this.idealDist;
+        let idealY = this.body.y + Math.sin(targetAngle) * this.idealDist;
+
+        let bestNode = findClosestWebNode(idealX, idealY);
+
+        if (!this.isStepping) {
+          let distToIdeal = Math.hypot(this.foot.x - idealX, this.foot.y - idealY);
+
+          if (distToIdeal > config.stepThreshold && activeSteppingCount < 2) {
+            let okToStep = true;
+            this.body.legs.forEach(other => {
+              if (other !== this && other.isStepping && other.side === this.side && Math.abs(other.index - this.index) <= 1) {
+                okToStep = false;
+              }
+            });
+
+            if (okToStep && bestNode !== this.anchorNode) {
+              this.isStepping = true;
+              this.stepProgress = 0;
+              this.stepStart = { x: this.foot.x, y: this.foot.y };
+              this.stepTargetNode = bestNode;
+            }
+          }
+        }
+
+        if (this.isStepping) {
+          this.stepProgress += 0.12 * config.spiderSpeed;
+          if (this.stepProgress >= 1) {
+            this.isStepping = false;
+            this.anchorNode = this.stepTargetNode;
+            this.foot.x = this.anchorNode.x;
+            this.foot.y = this.anchorNode.y;
+          } else {
+            let t = this.stepProgress;
+            let currentTargetX = this.stepTargetNode.x;
+            let currentTargetY = this.stepTargetNode.y;
+
+            this.foot.x = this.stepStart.x + (currentTargetX - this.stepStart.x) * t;
+            this.foot.y = this.stepStart.y + (currentTargetY - this.stepStart.y) * t;
+
+            let lift = Math.sin(t * Math.PI) * 15;
+            let perpX = -(currentTargetY - this.stepStart.y);
+            let perpY = (currentTargetX - this.stepStart.x);
+            let perpLen = Math.hypot(perpX, perpY);
+            if (perpLen > 0) {
+              this.foot.x += (perpX / perpLen) * lift * (this.side === 'left' ? -1 : 1);
+              this.foot.y += (perpY / perpLen) * lift * (this.side === 'left' ? -1 : 1);
+            } else {
+              this.foot.y -= lift;
+            }
+          }
+        } else {
+          this.foot.x = this.anchorNode.x;
+          this.foot.y = this.anchorNode.y;
+
+          let pullX = this.body.x - this.anchorNode.x;
+          let pullY = this.body.y - this.anchorNode.y;
+          let pullDist = Math.hypot(pullX, pullY);
+          if (pullDist > 0 && !this.anchorNode.isPinned) {
+            this.anchorNode.x += (pullX / pullDist) * 0.18 * config.webTension;
+            this.anchorNode.y += (pullY / pullDist) * 0.18 * config.webTension;
+          }
+        }
+
+        let kvx = (this.knee.x - this.knee.px) * 0.8;
+        let kvy = (this.knee.y - this.knee.py) * 0.8;
+        this.knee.px = this.knee.x;
+        this.knee.py = this.knee.y;
+        this.knee.x += kvx;
+        this.knee.y += kvy + config.gravity * 0.2;
+
+        let midX = (hip.x + this.foot.x) / 2;
+        let midY = (hip.y + this.foot.y) / 2;
+        let outX = hip.x - this.body.x;
+        let outY = hip.y - this.body.y;
+        let outLen = Math.hypot(outX, outY);
+        if (outLen > 0) {
+          outX /= outLen;
+          outY /= outLen;
+          this.knee.x += outX * 4;
+          this.knee.y += outY * 4 - 2;
+        }
+
+        for (let iter = 0; iter < 8; iter++) {
+          let dx1 = this.knee.x - hip.x;
+          let dy1 = this.knee.y - hip.y;
+          let d1 = Math.hypot(dx1, dy1);
+          if (d1 > 0) {
+            let diff1 = this.femurLength - d1;
+            let pull1 = diff1 * config.legStiffness;
+            this.knee.x += (dx1 / d1) * pull1;
+            this.knee.y += (dy1 / d1) * pull1;
+          }
+
+          let dx2 = this.knee.x - this.foot.x;
+          let dy2 = this.knee.y - this.foot.y;
+          let d2 = Math.hypot(dx2, dy2);
+          if (d2 > 0) {
+            let diff2 = this.tibiaLength - d2;
+            let pull2 = diff2 * config.legStiffness;
+            this.knee.x += (dx2 / d2) * pull2;
+            this.knee.y += (dy2 / d2) * pull2;
+          }
+        }
+      }
+
+      draw() {
+        let hip = this.getHipPos();
+        ctx.strokeStyle = '#181a1f';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(hip.x, hip.y);
+        ctx.lineTo(this.knee.x, this.knee.y);
+        ctx.lineTo(this.foot.x, this.foot.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#2d3139';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(hip.x, hip.y);
+        ctx.lineTo(this.knee.x, this.knee.y);
+        ctx.lineTo(this.foot.x, this.foot.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff5252';
+        ctx.beginPath();
+        ctx.arc(this.knee.x, this.knee.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    class Spider {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.angle = 0;
+
+        this.legs = [];
+        for (let i = 0; i < 4; i++) this.legs.push(new Leg('left', i, this));
+        for (let i = 0; i < 4; i++) this.legs.push(new Leg('right', i, this));
+
+        this.legs.forEach(l => l.initPosition());
+      }
+
+      update() {
+        let tx = mouse.tx;
+        let ty = mouse.ty;
+
+        if (fly) {
+          tx = fly.x;
+          ty = fly.y;
+
+          let distToFly = Math.hypot(this.x - fly.x, this.y - fly.y);
+          if (distToFly < 15) {
+            createVibration(fly.x, fly.y, 8);
+            fly = null;
+            document.getElementById('tip-box').textContent = 'The spider devoured the prey!';
+            setTimeout(() => {
+              document.getElementById('tip-box').textContent = 'Move mouse to guide spider. Click to trigger vibration.';
+            }, 3000);
+          }
+        }
+
+        let dx = tx - this.x;
+        let dy = ty - this.y;
+        let dist = Math.hypot(dx, dy);
+
+        if (dist > 8) {
+          let speed = 0.4 * config.spiderSpeed;
+          this.vx += (dx / dist) * speed;
+          this.vy += (dy / dist) * speed;
+        }
+
+        this.vx *= 0.85;
+        this.vy *= 0.85;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        if (Math.hypot(this.vx, this.vy) > 0.2) {
+          let targetAngle = Math.atan2(this.vy, this.vx);
+          let diff = targetAngle - this.angle;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          this.angle += diff * 0.1;
+        }
+
+        let activeSteppingCount = this.legs.filter(l => l.isStepping).length;
+        this.legs.forEach(l => l.update(activeSteppingCount));
+      }
+
+      draw() {
+        this.legs.forEach(l => l.draw());
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        ctx.fillStyle = '#14161a';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 4;
+
+        ctx.beginPath();
+        ctx.ellipse(-14, 0, 11, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff5252';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.beginPath();
+        ctx.moveTo(-18, -3);
+        ctx.lineTo(-10, 0);
+        ctx.lineTo(-18, 3);
+        ctx.lineTo(-14, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1e222b';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#2d3139';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.beginPath();
+        ctx.arc(6, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff5252';
+        ctx.beginPath();
+        ctx.arc(8, -1.8, 1, 0, Math.PI * 2);
+        ctx.arc(8, 1.8, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    function findClosestWebNode(x, y) {
+      let closest = null;
+      let minDist = Infinity;
+      webParticles.forEach(p => {
+        let d = Math.hypot(p.x - x, p.y - y);
+        if (d < minDist) {
+          minDist = d;
+          closest = p;
+        }
+      });
+      return closest;
+    }
+
+    let fly = null;
+    class Fly {
+      constructor(node) {
+        this.node = node;
+        this.x = node.x;
+        this.y = node.y;
+        this.time = 0;
+      }
+      update() {
+        this.time += 0.2;
+        this.x = this.node.x + Math.sin(this.time) * 3;
+        this.y = this.node.y + Math.cos(this.time) * 3;
+        this.node.x = this.x;
+        this.node.y = this.y;
+      }
+      draw() {
+        ctx.save();
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.5)';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.beginPath();
+        ctx.ellipse(this.x - 3, this.y - 3, 2.5, 1.5, -Math.PI/4, 0, Math.PI*2);
+        ctx.ellipse(this.x + 3, this.y - 3, 2.5, 1.5, Math.PI/4, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    document.getElementById('btn-spawn-fly').addEventListener('click', () => {
+      let randomNode;
+      do {
+        let r = Math.floor(Math.random() * (numRings - 2)) + 1;
+        let s = Math.floor(Math.random() * numSpokes);
+        randomNode = webGrid[r][s];
+      } while (!randomNode);
+
+      fly = new Fly(randomNode);
+      document.getElementById('tip-box').textContent = 'Prey spawned! Watch the spider track it down.';
+    });
+
+    document.getElementById('btn-reset-web').addEventListener('click', () => {
+      initWeb();
+      if (spider) {
+        spider.legs.forEach(l => l.initPosition());
+      }
+    });
+
+    let spider;
+    let globalTime = 0;
+
+    function animate() {
+      globalTime += 0.005;
+      ctx.fillStyle = '#090a0d';
+      ctx.fillRect(0, 0, width, height);
+
+      let windForce = Math.sin(globalTime * 5) * config.windIntensity * 0.3;
+      webParticles.forEach(p => {
+        if (!p.isPinned && p !== webParticles[0]) {
+          p.x += windForce;
+        }
+      });
+
+      webParticles.forEach(p => p.update());
+      for (let i = 0; i < 12; i++) {
+        webSprings.forEach(s => s.solve());
+      }
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let r = 1; r < numRings; r++) {
+        ctx.beginPath();
+        for (let s = 0; s <= numSpokes; s++) {
+          let node = webGrid[r][s % numSpokes];
+          if (s === 0) ctx.moveTo(node.x, node.y);
+          else ctx.lineTo(node.x, node.y);
+        }
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.lineWidth = 1.5;
+      for (let s = 0; s < numSpokes; s++) {
+        ctx.beginPath();
+        ctx.moveTo(webParticles[0].x, webParticles[0].y);
+        for (let r = 1; r <= numRings; r++) {
+          ctx.lineTo(webGrid[r][s].x, webGrid[r][s].y);
+        }
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1.2;
+      for (let r = 1; r < numRings; r++) {
+        for (let s = 0; s < numSpokes; s++) {
+          let nextS = (s + 1) % numSpokes;
+          let p1 = webGrid[r][s];
+          let p2 = webGrid[r][nextS];
+
+          let midX = (p1.x + p2.x) / 2;
+          let midY = (p1.y + p2.y) / 2;
+          let dx = p2.x - p1.x;
+          let dy = p2.y - p1.y;
+          let dist = Math.hypot(dx, dy);
+
+          let centerX = webParticles[0].x;
+          let centerY = webParticles[0].y;
+          let toCenterSemidirectionX = centerX - midX;
+          let toCenterSemidirectionY = centerY - midY;
+          let centerDist = Math.hypot(toCenterSemidirectionX, toCenterSemidirectionY);
+
+          let sagAmount = dist * 0.07;
+          let cx = midX + (toCenterSemidirectionX / centerDist) * sagAmount;
+          let cy = midY + (toCenterSemidirectionY / centerDist) * sagAmount;
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.quadraticCurveTo(cx, cy, p2.x, p2.y);
+          ctx.stroke();
+        }
+      }
+
+      if (fly) {
+        fly.update();
+        fly.draw();
+      }
+
+      if (spider) {
+        spider.update();
+        spider.draw();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    updateConfig();
+    initWeb();
+    spider = new Spider(width / 2, height / 2);
+    animate();
+  </script>
+</body>
+</html>
